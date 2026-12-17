@@ -46,3 +46,12 @@ it('evicts the first of ten dictionaries even after a cache hit', () => {
   expect(loadDict).toHaveBeenCalledTimes(12)
   expect(buildRegex).toHaveBeenCalledTimes(12)
 })
+
+it('skips regex compilation for files without text to check', () => {
+  const messages = linter.verify('const n = 1', {
+    plugins: { test: { rules: { check: rule } } },
+    rules: { 'test/check': ['error', { noDefault: true, dict: { 'foo(bar': 'Foo(Bar' } }] },
+  })
+  expect(messages).toEqual([])
+  expect(buildRegex).not.toHaveBeenCalled()
+})

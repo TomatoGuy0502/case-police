@@ -13,14 +13,13 @@ export type MessageIds = 'CasePoliceError'
 const loadDict = createSyncFn<(options: RuleOption) => Promise<Record<string, string>>>(join(distDir, 'worker-load.cjs'))
 
 const MAX_CACHE_SIZE = 10
-const dictionaryCache = new Map<string, { dict: Record<string, string>, regex: RegExp }>()
+const dictionaryCache = new Map<string, { dict: Record<string, string>, regex?: RegExp }>()
 
 function getDictionary(options: RuleOption) {
   const key = JSON.stringify([options.noDefault, options.presets, options.dict])
   let entry = dictionaryCache.get(key)
   if (!entry) {
-    const dict = loadDict(options)
-    entry = { dict, regex: buildRegex(dict) }
+    entry = { dict: loadDict(options) }
 
     // Map iterates in insertion order, so cache hits keep their place.
     if (dictionaryCache.size >= MAX_CACHE_SIZE) {
@@ -86,7 +85,7 @@ export default createEslintRule<[RuleOption], MessageIds>({
       ...defaultOptions,
       ...context.options[0],
     }
-    const { dict, regex } = getDictionary(options)
+    const entry = getDictionary(options)
     const code = context.sourceCode.text
     const extension = extname(context.filename)
     const isMarkdown = extension === '.md' || extension === '.mdx'
@@ -97,9 +96,10 @@ export default createEslintRule<[RuleOption], MessageIds>({
       const originalStr = code.slice(start, end)
       const outputs: { from: string, to: string, index: number }[] = []
 
-      replaceCore(originalStr, dict, options.ignore, (_, index, from, to) => {
+      entry.regex ??= buildRegex(entry.dict)
+      replaceCore(originalStr, entry.dict, options.ignore, (_, index, from, to) => {
         outputs.push({ index, from, to })
-      }, regex)
+      }, entry.regex)
 
       for (const { from, to, index } of outputs) {
         const loc = {
